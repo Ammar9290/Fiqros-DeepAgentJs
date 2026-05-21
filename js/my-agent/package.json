@@ -1,0 +1,18 @@
+{
+  "name": "my-agent",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@copilotkit/sdk-js": "^1.57.3",
+    "@langchain/langgraph": "^1.3.2",
+    "@langchain/openai": "^1.4.6",
+    "deepagents": "^1.10.2"
+  }
+}
