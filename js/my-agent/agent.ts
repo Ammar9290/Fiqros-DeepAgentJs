@@ -6,55 +6,56 @@ import { copilotkitCustomizeConfig } from "@copilotkit/sdk-js/langgraph";
 import { ChatOpenAI } from "@langchain/openai";
 import { SystemMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
+import { createMiddleware } from "langchain";
 //custom graph tool base
-// const stepProgressTool = tool(
-//     async (args) => args,
-//     {
-//         name: "step_progress_tool",
-//         description: "Reports the current steps being executed",
-//         schema: z.object({ steps: z.array(z.string()) }),
-//     }
-// );
+const stepProgressTool = tool(
+    async (args) => args,
+    {
+        name: "step_progress_tool",
+        description: "Reports the current steps being executed",
+        schema: z.object({ steps: z.array(z.string()) }),
+    }
+);
 
-// async function frontendActionsNode(state: any, config: any) {
-//     // Configure CopilotKit to treat step_progress_tool calls as predictive of the final state
-//     const modifiedConfig = copilotkitCustomizeConfig(config, {
-//         emitIntermediateState: [
-//             {
-//                 stateKey: "observed_steps",
-//                 tool: "step_progress_tool",
-//                 toolArgument: "steps",
-//             },
-//         ],
-//     });
+async function frontendActionsNode(state: any, config: any) {
+    // Configure CopilotKit to treat step_progress_tool calls as predictive of the final state
+    const modifiedConfig = copilotkitCustomizeConfig(config, {
+        emitIntermediateState: [
+            {
+                stateKey: "observed_steps",
+                tool: "step_progress_tool",
+                toolArgument: "steps",
+            },
+        ],
+    });
 
-//     const model = new ChatOpenAI({ model: "gpt-4" }).bindTools([
-//         ...(state.copilotkit?.actions ?? []),
-//         stepProgressTool,
-//     ]);
+    const model = new ChatOpenAI({ model: "gpt-4" }).bindTools([
+        ...(state.copilotkit?.actions ?? []),
+        stepProgressTool,
+    ]);
 
-//     const response = await model.invoke(
-//         [
-//             new SystemMessage("You are a task performer. Pretend doing tasks you are given, report the steps using step_progress_tool."),
-//             ...state.messages,
-//         ],
-//         modifiedConfig,
-//     );
+    const response = await model.invoke(
+        [
+            new SystemMessage("You are a task performer. Pretend doing tasks you are given, report the steps using step_progress_tool."),
+            ...state.messages,
+        ],
+        modifiedConfig,
+    );
 
-//     if (response.tool_calls?.[0]?.name === "step_progress_tool") {
-//         return new Command({
-//             goto: "__end__",
-//             update: {
-//                 messages: response,
-//                 observed_steps: response.tool_calls[0].args.steps,
-//             },
-//         });
-//     }
+    if (response.tool_calls?.[0]?.name === "step_progress_tool") {
+        return new Command({
+            goto: "__end__",
+            update: {
+                messages: response,
+                observed_steps: response.tool_calls[0].args.steps,
+            },
+        });
+    }
 
-//     return new Command({ goto: "__end__", update: { messages: response } });
-// }
+    return new Command({ goto: "__end__", update: { messages: response } });
+}
+
 //custom graph mutual
-// import { createMiddleware } from "langchain";
 
 // export const observedStepsMiddleware = createMiddleware({
 //     name: "AgentState",
@@ -80,7 +81,6 @@ import { Command } from "@langchain/langgraph";
 // }
 
 //buildin agent -state sharing 
-// import { createMiddleware } from "langchain";
 // export const observedStepsMiddleware = createMiddleware({
 //     name: "AgentState",
 //     stateSchema: z.object({
@@ -136,7 +136,6 @@ import { Command } from "@langchain/langgraph";
 
 
 //state rendering
-// import { createMiddleware } from "langchain";
 // export const searchesStateMiddleware = createMiddleware({
 //     name: "AgentState",
 //     stateSchema: z.object({
@@ -166,7 +165,7 @@ import { Command } from "@langchain/langgraph";
 
 
 //intrupts
-// import { createMiddleware } from "langchain";
+
 // import { interrupt } from "@langchain/langgraph";
 
 // export const agentNameMiddleware = createMiddleware({
@@ -181,6 +180,14 @@ import { Command } from "@langchain/langgraph";
 //             return { agentName: name };
 //         }
 //     },
+// });
+
+//display only
+// export const yourStateMiddleware = createMiddleware({
+//     name: "YourAgentState",
+//     stateSchema: z.object({
+//         yourAdditionalProperty: z.string().optional(),
+//     }),
 // });
 
 const getWeather = tool(
