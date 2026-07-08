@@ -8,6 +8,7 @@ import { useComponent } from "@copilotkit/react-core/v2";
 import { z } from "zod";
 import { useHumanInTheLoop } from "@copilotkit/react-core/v2"
 import { useFrontendTool } from "@copilotkit/react-core/v2"
+import { useA2UIProgress } from "@/app/use-a2ui-progress";
 
 const weatherSchema = z.object({
   city: z.string().describe("City name"),
@@ -75,19 +76,19 @@ useFrontendTool({
     },
   });
 
-//     useInterrupt({
-//     render: ({ event, resolve }) => (
-//         <div>
-//             <p>{event.value}</p>
-//             <form onSubmit={(e) => {
-//                 e.preventDefault();
-//                 resolve((e.target as HTMLFormElement).response.value);
-//             }}>
-//                 <input type="text" name="response" placeholder="Enter your response" />
-//                 <button type="submit">Submit</button>
-//             </form>
-//         </div>
-//     )
+    // useInterrupt({
+    // render: ({ event, resolve }) => (
+    //     <div>
+    //         <p>{event.value}</p>
+    //         <form onSubmit={(e) => {
+    //             e.preventDefault();
+    //             resolve((e.target as HTMLFormElement).response.value);
+    //         }}>
+    //             <input type="text" name="response" placeholder="Enter your response" />
+    //             <button type="submit">Submit</button>
+    //         </form>
+    //     </div>
+    // )
 // });
 
 //state rendering
@@ -113,6 +114,9 @@ useFrontendTool({
     });
     const observedSteps = (agent.state.observed_steps as string[]) ?? [];
 
+
+useA2UIProgress();
+
     return (
         <main>
             <h1>Your App</h1>
@@ -131,12 +135,12 @@ useFrontendTool({
             )}
 
 
-
+            
              {/* statesharing */}
   {/* <p>Language: {language}</p>
-  <button onClick={toggleLanguage}>Toggle Language</button> */}
+  <button onClick={toggleLanguage}>Toggle Language</button>
      
-    
+     */}
               {/* state rendering */}
              {/* {searches.map((search, index) => (
         <div key={index}>

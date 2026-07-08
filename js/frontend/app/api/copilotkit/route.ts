@@ -27,3 +27,10 @@ export const POST = async (req: NextRequest) => {
 
     return handleRequest(req);
 };
+
+// const runtime = new CopilotRuntime({
+//   agents: { default: myAgent },
+//   a2ui: {
+//     injectA2UITool: true,
+//   },
+// });

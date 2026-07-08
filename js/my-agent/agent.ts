@@ -7,78 +7,201 @@ import { ChatOpenAI } from "@langchain/openai";
 import { SystemMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import { createMiddleware } from "langchain";
+
+
 //custom graph tool base
+import {
+  Annotation,
+  StateGraph,
+  START,
+  END,
+} from "@langchain/langgraph";
+
+// ------------------
+// Graph State
+// ------------------
+const GraphState = Annotation.Root({
+  messages: Annotation<any[]>({
+    value: (x, y) => x.concat(y),
+    default: () => [],
+  }),
+
+  observed_steps: Annotation<string[]>({
+    value: (_, y) => y,
+    default: () => [],
+  }),
+
+  copilotkit: Annotation<any>({
+    value: (_, y) => y,
+    default: () => ({}),
+  }),
+});
+
+// ------------------
+// Step Progress Tool
+// ------------------
 const stepProgressTool = tool(
-    async (args) => args,
-    {
-        name: "step_progress_tool",
-        description: "Reports the current steps being executed",
-        schema: z.object({ steps: z.array(z.string()) }),
-    }
+  async (args) => args,
+  {
+    name: "step_progress_tool",
+    description: "Reports the current steps being executed",
+    schema: z.object({
+      steps: z.array(z.string()),
+    }),
+  }
 );
 
+// ------------------
+// Graph Node
+// ------------------
 async function frontendActionsNode(state: any, config: any) {
-    // Configure CopilotKit to treat step_progress_tool calls as predictive of the final state
-    const modifiedConfig = copilotkitCustomizeConfig(config, {
-        emitIntermediateState: [
-            {
-                stateKey: "observed_steps",
-                tool: "step_progress_tool",
-                toolArgument: "steps",
-            },
-        ],
+  const modifiedConfig = copilotkitCustomizeConfig(config, {
+    emitIntermediateState: [
+      {
+        stateKey: "observed_steps",
+        tool: "step_progress_tool",
+        toolArgument: "steps",
+      },
+    ],
+  });
+
+  const model = new ChatOpenAI({
+    model: "gpt-4",
+  }).bindTools([
+    ...(state.copilotkit?.actions ?? []),
+    stepProgressTool,
+  ]);
+
+  const response = await model.invoke(
+    [
+      new SystemMessage(
+        "You are a task performer. Whenever you perform a task, call step_progress_tool with a list of steps before giving the final answer."
+      ),
+      ...state.messages,
+    ],
+    modifiedConfig
+  );
+
+  if (response.tool_calls?.[0]?.name === "step_progress_tool") {
+    return new Command({
+      goto: "__end__",
+      update: {
+        messages: [response],
+        observed_steps: response.tool_calls[0].args.steps,
+      },
     });
+  }
 
-    const model = new ChatOpenAI({ model: "gpt-4" }).bindTools([
-        ...(state.copilotkit?.actions ?? []),
-        stepProgressTool,
-    ]);
-
-    const response = await model.invoke(
-        [
-            new SystemMessage("You are a task performer. Pretend doing tasks you are given, report the steps using step_progress_tool."),
-            ...state.messages,
-        ],
-        modifiedConfig,
-    );
-
-    if (response.tool_calls?.[0]?.name === "step_progress_tool") {
-        return new Command({
-            goto: "__end__",
-            update: {
-                messages: response,
-                observed_steps: response.tool_calls[0].args.steps,
-            },
-        });
-    }
-
-    return new Command({ goto: "__end__", update: { messages: response } });
+  return new Command({
+    goto: "__end__",
+    update: {
+      messages: [response],
+    },
+  });
 }
 
-//custom graph mutual
+// ------------------
+// Create Graph
+// ------------------
+const graph = new StateGraph(GraphState)
+  .addNode("frontend_actions", frontendActionsNode)
+  .addEdge(START, "frontend_actions")
+  .addEdge("frontend_actions", END);
 
+export const agent = graph.compile();
+
+
+
+
+// //custom graph mutual
+
+// import { Annotation, StateGraph, START, END } from "@langchain/langgraph";
+// import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph";
+// import { AIMessage } from "@langchain/core/messages";
+
+// // --------------------
+// // Middleware (optional validation only)
+// // --------------------
 // export const observedStepsMiddleware = createMiddleware({
-//     name: "AgentState",
-//     stateSchema: z.object({
-//         observed_steps: z.array(z.string()).default([]), // Array of completed steps
-//     }),
+//   name: "AgentState",
+//   stateSchema: z.object({
+//     observed_steps: z.array(z.string()).default([]),
+//   }),
 // });
 
-// import { copilotkitEmitState } from "@copilotkit/sdk-js/langgraph"; 
-// // Inside your custom graph node or a middleware hook that has access to state and config:
+// // --------------------
+// // Graph State
+// // --------------------
+// const GraphState = Annotation.Root({
+//   messages: Annotation<any[]>({
+//     value: (x, y) => x.concat(y),
+//     default: () => [],
+//   }),
+
+//   observed_steps: Annotation<string[]>({
+//     value: (_, y) => y,
+//     default: () => [],
+//   }),
+// });
+
+// // --------------------
+// // Node
+// // --------------------
 // async function chatNode(state: any, config: any) {
-//     const steps = [
-//         "Analyzing input data...",
-//         "Identifying key patterns...",
-//         "Generating recommendations...",
-//         "Formatting final output...",
-//     ];
-//     for (const step of steps) {
-//         state.observed_steps = [...(state.observed_steps ?? []), step];
-//         await copilotkitEmitState(config, state); 
-//         await new Promise((resolve) => setTimeout(resolve, 1000));
-//     }
+//   const steps = [
+//     "Analyzing input data...",
+//     "Identifying key patterns...",
+//     "Generating recommendations...",
+//     "Formatting final output...",
+//   ];
+
+//   state.observed_steps = [];
+
+//   for (const step of steps) {
+//     state.observed_steps.push(step);
+
+//     await copilotkitEmitState(config, {
+//       observed_steps: state.observed_steps,
+//     });
+
+//     await new Promise((r) => setTimeout(r, 1000));
+//   }
+
+//   const finalMessage = "Analysis completed successfully.";
+
+//   await copilotkitEmitState(config, {
+//     messages: [
+//       {
+//         role: "assistant",
+//         content: finalMessage,
+//       },
+//     ],
+//   });
+
+//   return state;
 // }
+
+// --------------------
+// Graph
+// --------------------
+// const graph = new StateGraph(GraphState)
+//   .addNode("chat", chatNode)
+//   .addEdge(START, "chat")
+//   .addEdge("chat", END);
+
+// // --------------------
+// // Compile Agent
+// // --------------------
+// export const agent = graph.compile();
+
+// // --------------------
+// // Runtime export (IMPORTANT)
+// // --------------------
+// export const agents = {
+//   sample_agent: agent,
+// };
+
+
 
 //buildin agent -state sharing 
 // export const observedStepsMiddleware = createMiddleware({
@@ -113,18 +236,9 @@ async function frontendActionsNode(state: any, config: any) {
 // });
 
 
-//writting agent state 
-// import { createMiddleware } from "langchain";
-
-// export const languageStateMiddleware = createMiddleware({
-//     name: "AgentState",
-//     stateSchema: z.object({
-//         language: z.enum(["english", "spanish"]).default("english"),
-//     }),
-// });
 
 
-//reading state agent
+//reading /writting state agent
 // Define the state as a middleware. The default flows through automatically.
 // export const languageStateMiddleware = createMiddleware({
 //     name: "AgentState",
@@ -183,12 +297,12 @@ async function frontendActionsNode(state: any, config: any) {
 // });
 
 //display only
-// export const yourStateMiddleware = createMiddleware({
-//     name: "YourAgentState",
-//     stateSchema: z.object({
-//         yourAdditionalProperty: z.string().optional(),
-//     }),
-// });
+export const yourStateMiddleware = createMiddleware({
+    name: "YourAgentState",
+    stateSchema: z.object({
+        yourAdditionalProperty: z.string().optional(),
+    }),
+});
 
 const getWeather = tool(
     async ({ location }) => `The weather in ${location} is sunny.`,
@@ -199,9 +313,12 @@ const getWeather = tool(
     }
 );
 
-export const agent = createDeepAgent({
-    model: "openai:gpt-4o",
-    tools: [getWeather],
-    middleware: [copilotkitMiddleware],
-    systemPrompt: "You are a helpful research assistant.",
-});
+// export const agent = createDeepAgent({
+//     model: "openai:gpt-4o",
+//     tools: [getWeather],
+//     middleware: [copilotkitMiddleware,languageStateMiddleware
+//     ],
+//     systemPrompt: "You are a helpful research assistant.",
+// });
+
+
