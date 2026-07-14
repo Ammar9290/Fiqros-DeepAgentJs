@@ -14,8 +14,12 @@ const runtime = new CopilotRuntime({
             deploymentUrl: process.env.LANGGRAPH_DEPLOYMENT_URL || "http://localhost:8123",
             graphId: "sample_agent",
             langsmithApiKey: process.env.LANGSMITH_API_KEY || "",
-        }),
-    }
+        },),
+       
+    },
+    a2ui: {
+    injectA2UITool: true,
+  },
 });
 
 export const POST = async (req: NextRequest) => {

@@ -15,5 +15,8 @@
     "@langchain/langgraph-sdk": "^1.9.18",
     "@langchain/openai": "^1.4.7",
     "deepagents": "^1.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1"
   }
 }
